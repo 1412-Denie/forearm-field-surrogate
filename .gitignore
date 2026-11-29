@@ -1,0 +1,8 @@
+*.jld2
+*.db
+*.log
+results/
+RESULTS/
+__pycache__/
+*.pyc
+.DS_Store
