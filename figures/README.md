@@ -10,7 +10,7 @@ The scripts read result files of the project (listed below). Those files and the
 | 1 | b, c | normalisation: real and normalised arms, layer thicknesses in mm | constants in the header of `fig1_framework.py` |
 | 1 | d | validation of the contact scaling, thinnest group | numbers in the header of `fig1_framework.py` |
 | 2 | a | mean error against the number of PCA shapes | rank sweep and component results |
-| 2 | b | activation functions on five held-out groups | activation results |
+| 2 | b | activation functions over the 75 training groups (15-round test), paired t-test | per-group errors of GELU, tanh and ReLU |
 | 2 | c | search methods at 25 trainings each | `hpo_comparison/trials_tpe.csv`, `trials_random.csv`, `trials_grid.csv` |
 | 2 | d | weight decay in the group-wise test | cross-validation results at weight decay 0.30, 0.20 and 0.10 |
 | 3 | a | error per group, group-wise test | per-group results |

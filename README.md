@@ -11,6 +11,7 @@ A principal component basis of 64 field shapes and a small neural network predic
 | `FieldSurrogate/` | Julia package with the training, prediction and test code (PCA basis, network, cross-validation, nerve-line read-out) and the Optuna search driver. Start here. |
 | `hpo_comparison/` | Scripts and trial logs of the hyperparameter-search comparison: surrogate search (TPE), random search and a 5 x 5 grid (25 trainings each). |
 | `figures/` | Scripts that draw the four figures of the paper, with the small data files they need. |
+| `data/` | Tissue parameters of all 95 groups, with block, use and sampling method. |
 | `comsol/` | Global parameters of the original COMSOL model (ranges, geometry, applied current of 1 mA). |
 
 ## Quick start

@@ -1,5 +1,7 @@
 """Panel drawing functions for the paper figures 2 to 4 (each function draws one panel on a given axes).
 All numbers are read from result files (paths below); nothing is typed by hand except the documented timings (pca_study/runtime_table.md)."""
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 import csv
 import numpy as np
 from common import *
@@ -27,27 +29,43 @@ def design_direct_vs_pca(ax):
 def design_rank(ax):
     rank = list(csv.DictReader(open(FINAL / "evidence" / "audit_rank_sweep.csv")))
     comp = list(csv.DictReader(open(P / "m19_components.csv")))
-    ax.plot([int(r["rank_K"]) for r in rank], [float(r["oracle_rel_l2_mean_pct"]) for r in rank], "-o", ms=2.5, color=GREY, label="floor")
+    ax.plot([int(r["rank_K"]) for r in rank], [float(r["oracle_rel_l2_mean_pct"]) for r in rank], "-o", ms=2.5, color=GREY, label="floor (basis only)")
     Kc = [int(r["K"]) for r in comp]; em = np.array([float(r["ens_mean_pct"]) for r in comp])
     lo = np.array([float(r["single_net_min_pct"]) for r in comp]); hi = np.array([float(r["single_net_max_pct"]) for r in comp])
-    ax.errorbar(Kc, em, yerr=[em - lo, hi - em], fmt="s", ms=3, color=TEAL, capsize=1.5, lw=0.7, label="network")
+    ax.errorbar(Kc, em, yerr=[em - lo, hi - em], fmt="s", ms=3, color=TEAL, capsize=1.5, lw=0.7, label="network (complete pipeline)")
     ax.set_xscale("log", base=2); ax.set_yscale("log"); ax.set_xticks([8, 32, 128]); ax.set_xticklabels(["8", "32", "128"]); ax.minorticks_off()
-    ax.set_xlabel("number of PCA shapes (log scales)"); ax.set_ylabel("mean error (%)"); ax.set_ylim(0.025, 70)
+    ax.set_xlabel("number of PCA shapes (log scale)"); ax.set_ylabel("mean error (%, log scale)"); ax.set_ylim(0.025, 3)
     ax.set_title("More shapes do not help:\nthe network limits the error", fontsize=5.8, pad=4)
     ax.legend(frameon=False, loc="lower left", fontsize=5.2, handlelength=1.4, borderpad=0.1)
-    ax.text(0.03, 0.97, "floor: error of a held-out field projected\non the basis (best any network can do).\nnetwork: error of the complete pipeline.\nMore shapes lower the floor, the network\nerror stays flat: the network limits it.", transform=ax.transAxes, fontsize=4.5, ha="left", va="top", color=INK, linespacing=1.25)
 
 
 def design_activation(ax):
-    act = list(csv.DictReader(open(P / "m19_activation.csv")))
-    nm = [r["activation"] for r in act]; e = np.array([float(r["ens"]) for r in act])
-    a0 = np.array([float(r["smin"]) for r in act]); a1 = np.array([float(r["smax"]) for r in act])
-    ax.bar(range(3), e, color=[TEAL, GREY, GREY], width=0.6)
-    ax.errorbar(range(3), e, yerr=[e - a0, a1 - e], fmt="none", ecolor=INK, capsize=2, lw=0.7)
-    for i, v in enumerate(e):
-        ax.text(i + 0.12, a1[i] + 0.05, f"{v:.2f}", fontsize=6.2, va="bottom", ha="center")
-    ax.set_xticks(range(3)); ax.set_xticklabels(nm, fontsize=6); ax.set_ylabel("mean error (%)"); ax.set_xlim(-0.5, 2.9)
-    ax.set_title("5 held-out groups", fontsize=6.5, pad=9)
+    # per-group errors (%) of the 15-round test on 75 groups, written by FINAL/activation_cv15_test.py
+    rows = list(csv.DictReader(open(FINAL / "new_blocks_run" / "cv15_activation_per_group.csv")))
+    names = ["GELU", "tanh", "ReLU"]
+    v = np.array([[float(r[n]) for n in names] for r in rows])
+    assert len(v) == 75
+    mean, med = v.mean(axis=0), np.median(v, axis=0)
+    half = 1.992543 * v.std(axis=0, ddof=1) / np.sqrt(len(v))  # t quantile, 74 degrees of freedom
+    ax.bar(range(3), mean, color=[TEAL, GREY, GREY], width=0.6)
+    ax.errorbar(range(3), mean, yerr=half, fmt="none", ecolor=INK, capsize=2, lw=0.7)
+    ax.scatter(range(3), med, marker="D", s=11, color="white", edgecolor=INK, lw=0.6, zorder=5)
+    for i in range(3):
+        ax.text(i + 0.04, mean[i] + half[i] + 0.07, f"mean {mean[i]:.2f}", ha="center", va="bottom", fontsize=5.8)
+    # paired t-test over the 75 groups, Holm corrected: all three p < 0.001
+    for x0, x1, y in ((0, 1, 1.75), (1, 2, 4.25), (0, 2, 5.15)):
+        ax.plot([x0 + 0.02, x0 + 0.02, x1 - 0.02, x1 - 0.02], [y - 0.13, y, y, y - 0.13], color=INK, lw=0.6)
+        ax.text((x0 + x1) / 2, y - 0.05, "***", ha="center", va="bottom", fontsize=6)
+    ax.set_xticks(range(3)); ax.set_xticklabels(["GELU (used)", "tanh", "ReLU"], fontsize=6)
+    ax.set_ylabel("error (%), lower is better", fontsize=6.3); ax.set_xlim(-0.5, 2.5)
+    ax.set_ylim(0, 5.7); ax.set_yticks([0, 1, 2, 3, 4, 5])
+    ax.set_title("75 unseen tissue groups", fontsize=6.5, pad=7)
+    hd = [Patch(color=GREY, label="bar: mean"),
+          Line2D([], [], marker="D", ls="", mfc="white", mec=INK, ms=3.3, label="median (typical group)"),
+          Line2D([], [], marker="|", ls="", color=INK, ms=6, label="95 % interval of mean"),
+          Line2D([], [], ls="", label="*** differ, p < 0.001")]
+    ax.legend(handles=hd, loc="upper left", bbox_to_anchor=(-0.01, 0.79), frameon=False, fontsize=5.3,
+              handlelength=1.0, handletextpad=0.4, labelspacing=0.25, borderpad=0.1)
 
 
 def design_search(ax):
@@ -74,17 +92,17 @@ def design_weight_decay(ax):
     wd = {0.30: _by_group(NB / "cv15_per_group_mse_median.csv", "mean_err", 1),
           0.20: _by_group(H / "cv15_wd02" / "cv" / "cv_per_group.csv", "field_rel_l2_mean", 100),
           0.10: _by_group(H / "cv15_tuned" / "cv15_tuned_per_group.csv", "mean_err", 1)}
-    x = [0.30, 0.20, 0.10]
+    x = [0.10, 0.20, 0.30]
     typ = [np.mean([v for g, v in wd[k].items() if g not in (1, 44)]) for k in x]
     allm = [np.mean(list(wd[k].values())) for k in x]
-    ax.plot(x, typ, "-o", ms=3, color=TEAL, label="typical groups (mean of 73)")
+    ax.plot(x, typ, "-o", ms=3, color=TEAL, label="typical (mean of 73)")
     ax.plot(x, [wd[k][1] for k in x], "-s", ms=3, color=AMBER, label="group 1 (corner)")
-    ax.plot(x, [wd[k][44] for k in x], "-^", ms=3, color=RED, label="group 44 (near lower edge)")
+    ax.plot(x, [wd[k][44] for k in x], "-^", ms=3, color=RED, label="group 44 (lower edge)")
     ax.plot(x, allm, ":", color=INK, lw=0.9, label="mean of all 75")
-    ax.set_xlim(0.325, 0.075); ax.set_xticks(x); ax.set_xticklabels(["0.30", "0.20", "0.10"]); ax.minorticks_off()
-    ax.set_xlabel("weight decay (0.30 = strong, 0.10 = weak regularisation)"); ax.set_ylabel("mean error (%)"); ax.set_ylim(0, 3.0)
+    ax.set_xlim(0.075, 0.325); ax.set_xticks(x); ax.set_xticklabels(["0.10", "0.20", "0.30"]); ax.minorticks_off()
+    ax.set_xlabel("weight decay (0.10 = weak, 0.30 = strong regularisation)"); ax.set_ylabel("mean error (%)"); ax.set_ylim(0, 3.0)
     ax.set_title("group-wise test on all 75 groups", fontsize=6.3, pad=3)
-    ax.legend(frameon=False, fontsize=5.2, loc="center", bbox_to_anchor=(0.5, 0.40), ncol=2, columnspacing=0.8, handlelength=1.6)
+    ax.legend(frameon=False, fontsize=5.0, loc="center", bbox_to_anchor=(0.56, 0.40), ncol=2, columnspacing=0.6, handlelength=1.3, handletextpad=0.4)
 
 
 # ---------------------------------------------------------------- Figure 3
@@ -129,7 +147,8 @@ def acc_nerve_three(axs, csv_path):
         ax.add_patch(plt.Rectangle((5, float(np.min(np.r_[c15[w], n15[w]])) - 1), 20, float(np.ptp(np.r_[c15[w], n15[w]])) + 2, fill=False, ec=GREY, lw=0.4))
     axs[0].set_ylabel("Re V (mV)")
     axs[0].plot([], [], "-", color=GREY, lw=1.0, label="COMSOL"); axs[0].plot([], [], "--", color=INK, lw=0.7, label="network")
-    axs[0].legend(frameon=False, fontsize=5.2, loc="lower center")
+    h_, l_ = axs[0].get_legend_handles_labels()
+    axs[1].legend(h_, l_, frameon=False, fontsize=5.4, loc="upper center", bbox_to_anchor=(0.5, -0.42), ncol=2, handlelength=1.6, columnspacing=1.2)
 
 
 def acc_field_slice(ax):
@@ -157,12 +176,12 @@ def acc_independent(ax):
     G = list(tuned); xx = np.arange(len(G))
     for xi, k in zip(xx, G):
         ax.plot([xi, xi], [tuned[k], base[k]], color="#cccccc", lw=0.6, zorder=0)
-    ax.plot(xx, [base[k] for k in G], "o", ms=2.6, color=GREY, label=f"reference ({np.mean(list(base.values())):.2f} %)")
-    ax.plot(xx, [tuned[k] for k in G], "s", ms=2.6, color=TEAL, label=f"final ({np.mean(list(tuned.values())):.2f} %)")
+    ax.plot(xx, [base[k] for k in G], "o", ms=2.6, color=GREY, label=f"reference {np.mean(list(base.values())):.2f} %")
+    ax.plot(xx, [tuned[k] for k in G], "s", ms=2.6, color=TEAL, label=f"final {np.mean(list(tuned.values())):.2f} %")
     ax.set_ylim(0, 0.8); ax.set_xlabel("independent group"); ax.set_ylabel("mean error (%)")
-    ax.set_title("20 independent groups", fontsize=6.3, pad=3)
+    ax.set_title("20 independent\ngroups", fontsize=6.3, pad=3)
     ax.set_xticks([0, 9, 19]); ax.set_xticklabels([str(G[0]), str(G[9]), str(G[19])])
-    ax.legend(frameon=False, fontsize=5.4, loc="upper right", handletextpad=0.2)
+    ax.legend(frameon=False, fontsize=5.0, loc="upper right", bbox_to_anchor=(1.03, 1.02), handletextpad=0.2, borderpad=0.2)
 
 
 def acc_data_overview_minmax(ax):
@@ -257,13 +276,12 @@ def cost_time_per_config(ax):
 
 def cost_cumulative(ax):
     n = np.logspace(0, 5, 200)
-    ax.loglog(n, 56.0 * n / 3600.0, color=GREY, label="COMSOL, 56 s each")
-    ax.loglog(n, 36.0 + 13.0 / 60.0 + 0.0079 * n / 3600.0, color=TEAL, label="network: 36 h data and\ntraining, then 7.9 ms each")
+    ax.loglog(n, 56.0 * n / 3600.0, color=GREY, label="COMSOL (server),\n56 s each")
+    ax.loglog(n, 36.0 + 13.0 / 60.0 + 0.0079 * n / 3600.0, color=TEAL, label="network (laptop):\n36 h data and\ntraining, then\n7.9 ms each")
     nb = 36.0 * 3600 / 56.0
     ax.axvline(nb, color=INK, ls=":", lw=0.7); ax.text(nb * 0.85, 0.03, f"break-even\n$\\approx${int(round(nb, -2)):,}", fontsize=5.8, va="bottom", ha="right")
     ax.set_xlabel("number of configurations"); ax.set_ylabel("computing time (h)"); ax.set_ylim(0.01, 3000)
-    ax.legend(frameon=False, loc="upper left", fontsize=5.5)
-    ax.text(3e4, 0.12, "COMSOL: server\nnetwork: laptop", fontsize=5.3, color=GREY, ha="center")
+    ax.legend(frameon=False, loc="upper left", fontsize=4.9, handlelength=1.2, handletextpad=0.5, borderaxespad=0.2)
     ax.set_title("Data cost is repaid after\nabout 2,300 configurations", fontsize=5.8, pad=4)
 
 

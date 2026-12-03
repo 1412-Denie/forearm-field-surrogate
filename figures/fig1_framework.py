@@ -35,7 +35,7 @@ def pipeline(ax):
     def arrow(x1, y1, x2, y2, ls="-", color=INK, lw=0.8):
         ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="-|>", mutation_scale=7, lw=lw, color=color, linestyle=ls, shrinkA=0, shrinkB=0))
 
-    ax.text(17.5, 38.8, "Data and fitting (once, training groups only)", fontsize=6.8, fontweight="bold", color=GREY, va="center")
+    ax.text(17.5, 38.8, "Data and fitting (once, training groups only)", fontsize=6.3, fontweight="bold", color=INK, va="center")
     y1, h = 24.0, 11.0
     box(17.5, y1, 17.0, h, "COMSOL", "75 groups x 31\nelectrode positions", fc="#F3F3F3", ec=GREY)
     box(38.0, y1, 17.5, h, "Normalisation", "every arm mapped to\none fixed arm", fc="#FBEBDC", ec=AMBER)
@@ -43,7 +43,7 @@ def pipeline(ax):
     box(80.5, y1, 19.0, h, "PCA basis", "64 shapes + mean field\n(Gram matrix)")
     for a, b in ((34.5, 38.0), (55.5, 59.0), (77.0, 80.5)):
         arrow(a, y1 + h / 2, b, y1 + h / 2)
-    ax.text(17.5, 21.6, "Prediction (any new tissue parameters)", fontsize=6.8, fontweight="bold", color=TEAL, va="center")
+    ax.text(17.5, 21.6, "Prediction (any new tissue parameters)", fontsize=6.3, fontweight="bold", color=INK, va="center")
     y2 = 5.0
     box(17.5, y2, 14.5, h, "Scaling", "log10, then\nmin-max to [-1, 1]")
     box(35.5, y2, 19.0, h, "Network x 5", "3 x 128 neurons, GELU\n42,688 weights each", fc="#DDF0F3")
@@ -133,10 +133,10 @@ def layers_before_after(subspec, fig):
             ax.plot([real[k], norm[k]], [0.82, 0.18], color=GREY, lw=0.5)
         ax.set_yticks([1, 0]); ax.set_yticklabels(["real", "normalised"], fontsize=5.6)
         centres = [(RB - 1.0 + RB) / 2] + [(norm[k] + norm[k + 1]) / 2 for k in range(3)]
-        xs_lab = [RB + 0.3, 26.0, 29.0, 41.0]
+        xs_lab = [15.2, 21.5, 33.0, 41.0]      # v10: labels moved so that none touches the axis or a leader line
         thick_norm = ["bone", "muscle %g mm" % NORM["Tm"], "fat %g mm" % NORM["Tf"], "skin %g mm" % NORM["Ts"]]
         for c, xl, nm_ in zip(centres, xs_lab, thick_norm):
-            yl = {"bone": -0.62, "muscle": -0.62, "fat": -1.25, "skin": -0.62}[nm_.split()[0]]
+            yl = {"bone": -1.25, "muscle": -0.62, "fat": -1.25, "skin": -0.62}[nm_.split()[0]]
             ax.annotate(nm_, xy=(c, -0.19), xytext=(xl, yl), ha="center", va="center", fontsize=5.2, arrowprops=dict(arrowstyle="-", lw=0.4, color=INK, shrinkA=0, shrinkB=0))
         ax.set_xlim(RB - 1.2, 44); ax.set_ylim(-1.55, 1.4); ax.tick_params(axis="x", labelsize=5.4)
         ax.set_title("%s: muscle %.1f mm,\nfat %.2f mm, skin %.2f mm" % (name, t["Tm"], t["Tf"], t["Ts"]), fontsize=5.2, loc="left", pad=2)
